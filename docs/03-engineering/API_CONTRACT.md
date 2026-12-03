@@ -1,0 +1,2 @@
+# HTTP API
+GET /healthz → 200 {status:"ok"}; no secrets or room counts. GET / → optional plain service name. Unknown routes 404 {error:{code:"NOT_FOUND",message}}. No REST room mutation; Socket.IO owns game commands. JSON body limit 8KB if parsing enabled. CORS exact configured origins; no wildcard. No cookies. Production frontend uses VITE_SERVER_URL. Health endpoint for platform checks and user-initiated connection diagnostics only; no artificial keep-alive. Errors must not contain stack traces or internal state. Socket contracts in SOCKET_PROTOCOL.

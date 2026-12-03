@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+@theme {
+  --color-stadium: #090d13;
+  --color-accent: #b5f542;
+  --color-muted: #a7b0be;
+}
+
+:root {
+  color-scheme: dark;
+  background-color: var(--color-stadium);
+}

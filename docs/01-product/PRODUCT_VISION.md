@@ -1,0 +1,3 @@
+# Product vision
+A fast, private party game for football fans, playable from a shared link without installation. A round should take roughly 3–6 minutes depending on settings. Mobile-first, accessible, clear under social pressure. The core delight is bluffing and the final reveal, not collecting personal data.
+Success: a new group can create/join a room and finish a round without instructions from the developer; a local game works when the backend is unavailable; no paid infrastructure is necessary at modest usage. Non-goals: public matchmaking, chat history, voice/video, monetization, accounts, global leaderboard, live football statistics. Proposed release scope: one impostor only; multi-impostor mode deferred to avoid ambiguous rules.
