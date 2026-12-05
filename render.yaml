@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://render.com/schema/render.yaml.json
+services:
+  - name: impostor-xi
+    type: web
+    runtime: node
+    plan: free
+    region: singapore
+    autoDeployTrigger: 'off'
+    buildCommand: >-
+      node --version && npm --version &&
+      npm ci --include=dev --no-audit --no-fund &&
+      npm run build:packages && npm run build -w @impostor/server
+    startCommand: npm run start -w @impostor/server
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        sync: false

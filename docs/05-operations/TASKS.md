@@ -1,14 +1,15 @@
 # Implementation tracker
-Status: Milestone 1 implemented and verified locally. Awaiting review before Milestone 2.
+Milestones 0–7 and the local Milestone 8 deployment checks are complete. Hosted CI and live deployment remain pending.
 - [x] M0 Audit documents, resolve issues covered by document precedence, and log remaining product decisions.
 - [x] M1 Scaffold workspaces and CI, and verify the root checks locally. Hosted CI run pending repository setup.
-- [ ] M2 Shared rules, contracts, fixture dataset and unit tests.
-- [ ] M3 Design system and local mode E2E.
-- [ ] M4 Server, sessions, projections and integration tests.
-- [ ] M5 Online UI and multi-browser E2E.
-- [ ] M6 Resilience, security and load tests.
-- [ ] M7 Review 500-player dataset and accessibility.
-- [ ] M8 Deployment configuration, free-plan verification and smoke tests.
+- [x] M2 Shared rules, contracts, fixture dataset and unit tests.
+- [x] M3 Design system and local mode E2E.
+- [x] M4 Server, sessions, projections and integration tests.
+- [x] M5 Online UI and multi-browser E2E.
+- [x] M6 Resilience, security and load tests.
+- [x] M7 Review 500-player dataset and accessibility.
+- [x] M8 Deployment configuration, current published free-plan review and local production smoke tests.
+- [ ] M8 Verify account-level free-plan eligibility, hosted CI and live deployment smoke tests.
 ## Evidence log
 For each milestone record date, changed files, commands, exit codes, test counts, acceptance IDs, known failures and next action. Do not check boxes on intent alone.
 
@@ -33,6 +34,68 @@ For each milestone record date, changed files, commands, exit codes, test counts
 - `npm audit --audit-level=moderate --fetch-retries=0` exited 0 with zero reported vulnerabilities. Initialized local Git at the specification pack root to record this milestone and the lockfile. No remote is configured.
 - These checks establish part of A10. A hosted CI run requires a GitHub repository, and A12 remains pending until authorized deployment and live smoke tests. Gameplay and the reviewed dataset belong to later milestones.
 
-## Open decisions
+### 2026-12-04 · M2 shared game rules, wire contracts and fixtures
 
-Milestone 1 must be reviewed and approved before work on Milestone 2.
+- Implemented the pure reducer, deterministic selection, scoped pool rollover and strict Zod command, acknowledgement and snapshot schemas in [shared](../../packages/shared/src/index.ts). Published the wire details and deadline behavior in SOCKET_PROTOCOL.md, DATA_MODEL.md and STATE_MACHINE.md. The engine accepts explicit time and randomness and has no session or transport dependency. Room membership, authorization, replay handling and per-client projection remain M4–M6 work.
+- Added [30 reviewed fixtures](../../packages/dataset/src/fixtures.json) and [validation and pool filtering](../../packages/dataset/src/catalog.ts). Each record has an individual source link and review date. The fixtures cover ten footballers per difficulty and enable nine pools across Classic, Barcelona and Legends. The 500-entry release dataset and wider category coverage remain M7 work.
+- Pinned Zod 4.6.7 as a direct dependency of shared and dataset. `npm ci --no-audit --no-fund` exited 0, installed 286 packages and left the updated lockfile unchanged.
+- `npm run lint`, `npm run typecheck` and `npm run build` each exited 0. The root build compiled both packages before the two apps. A separate Node smoke imported the built ESM artifacts, checked all 30 entries and nine selectable pools, and started a round with a real fixture.
+- `npm test` exited 0 with 45 tests passing across five suites. Coverage includes all winner paths, explicit and timed-out abstentions, exactly-once scoring, aborts, deadline ordering, stale timers even when consecutive clue deadlines match, normalized guessing, rematches and pool rollover.
+- `npm run test:e2e` exited 0 with one existing frontend smoke test passing via `PLAYWRIGHT_BROWSER_CHANNEL=chrome`. Milestone 3 owns the full local gameplay browser test. `npm audit --audit-level=moderate --fetch-retries=0` exited 0 with zero reported vulnerabilities.
+- A02 has deterministic rule coverage, A07 has fixture validation, and A09 has schema-level visibility checks. Release acceptance still requires the later UI, server and dataset checks. No services were provisioned.
+
+### 2026-12-04 · M3 Pass & Play
+
+- Built the responsive home, rules, shared controls, and [local game flow](../../apps/web/src/local/local-game.tsx). Pass & Play reuses the shared reducer and loads the fixture dataset only when the route is opened. Players, scores and round data stay in memory. Only the reduced-motion preference uses browser storage. Private screens unmount on handoff or conceal, and the final guess handoff identifies the impostor by role.
+- Added Lucide React 1.87.0 and refreshed the workspace lockfile. `npm ci --no-audit --no-fund` exited 0, installed 287 packages and left the lockfile unchanged. `npm audit --audit-level=moderate --fetch-retries=0` exited 0 with zero reported vulnerabilities.
+- `npm run lint`, `npm run typecheck` and `npm run build` exited 0. The initial frontend JS was 73.38 kB gzip, with a separate 36.58 kB gzip local-game chunk. CSS was 4.62 kB gzip.
+- `npm test` exited 0 with 45 tests passing across five suites. `npm run test:e2e` exited 0 with nine browser tests passing in installed Chrome via `PLAYWRIGHT_BROWSER_CHANNEL=chrome`.
+- A04 passed locally. The browser completed a round and rematch after the local assets loaded, with backend traffic blocked and the browser offline. Checks covered role and ballot handoffs, hidden guess drafts, scoring and player-pool history. The browser also verified concealment on page hide, Back/Forward, refresh reset, optional verbal timers, the 12-player limit, and duplicate-name validation.
+- Partial A05 evidence covers Chromium screenshots and overflow checks at 320, 390, 768 and 1440 px, a 44 px primary touch target, primary action text contrast, keyboard navigation, heading focus, and reduced motion. Complete release accessibility checks remain in M7. Hosted CI and deployment remain unverified. No hosting resources were provisioned.
+
+### 2026-12-04 · M4 online room server
+
+- Added the [Socket.IO server](../../apps/server/src/online/server.ts), [in-memory room store and scheduler](../../apps/server/src/online/room-store.ts), [public and private projections](../../apps/server/src/online/projection.ts), origin configuration and bounded request windows. Implemented cryptographic room codes, 256-bit opaque session tokens with hashed storage, atomic session binding, successful-request replay, optimistic versions, host permission checks, per-room deadline scheduling and idle cleanup.
+- Connected the server through the ordinary HTTP entry point. Production requires an exact HTTPS origin allowlist. The compiled entry point smoke ran with `NODE_ENV=production`, explicit `ALLOWED_ORIGINS` and `PORT=3017`, and passed health and WebSocket room creation.
+- `npm ci --no-audit --no-fund` exited 0 after the final lockfile change, installed 309 packages and left the lockfile unchanged. Pinned Socket.IO and the integration client to 4.8.4. Initial audit flagged the client dependency's `ws` version. The root override pins 8.23.1. Node resolution independently confirmed that Engine.IO, Engine.IO Client and the adapter load that version. The final audit exited 0 with zero reported vulnerabilities. `npm ls ws --all` still exits 1 when it checks the client's original range against the override, consistent with the [npm workspace listing issue](https://github.com/npm/cli/issues/9514).
+- `npm run lint`, `npm run typecheck` and `npm run build` exited 0. `npm test` exited 0 with 53 tests across six suites, including eight online server and configuration tests. `npm run test:e2e` exited 0 with nine browser regression tests in installed Chrome.
+- Real Socket.IO clients verified origin rejection and polling-to-WebSocket upgrade, oversized message rejection, roster limits, normalized duplicate names, host-only commands, replay and stale-version handling, a full round and rematch, and private visibility by phase. They also verified socket replacement, early host migration, the connected-only starting roster, grace expiry abort, idle room closure and baseline entry-rate limiting.
+- Local server evidence covers parts of A01–A03 and A08–A10. M5 owns the online browser flow. M6 still owns resilience and load testing, capacity evidence, and review of IP limiting under Render's proxy topology. The current limiter uses the transport peer address and ignores forwarded headers. No live deployment, hosted CI, or Render settings were verified. No hosting resources were provisioned.
+
+### 2026-12-04 · M5 online browser gameplay
+
+- Implemented [Create and Join flows](../../apps/web/src/online/entry.tsx), the [host lobby and invite copy fallback](../../apps/web/src/online/lobby.tsx), [online phases and scoring views](../../apps/web/src/online/round.tsx), and the [browser session controller](../../apps/web/src/online/connection.ts). Create, Join and Pass & Play are available from Home. The browser lazily loads the online client and remembers only the opaque token and room code in per-tab storage.
+- Added server-projected `roundPlayerIds` in sorted ID order for eligible targets and roster counts. Browser timers derive their display from the latest server deadline and monotonic client time. An expired or replaced session clears its credential and shows Home with a recovery message. Command timeouts trigger a state refresh rather than an automatic mutation retry.
+- Pinned the browser Socket.IO client to 4.8.4. `npm ci --no-audit --no-fund` exited 0, installed 309 packages and left the lockfile unchanged. Verified that Engine.IO, Engine.IO Client and the adapter resolve patched `ws` 8.23.1. `npm audit --audit-level=moderate --fetch-retries=0` exited 0 with zero reported vulnerabilities.
+- `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` exited 0. Vitest ran 53 tests in six suites. The production frontend entry was 73.91 kB gzip, the online-only route chunk 20.03 kB gzip, shared gameplay and data 35.34 kB gzip and CSS 4.96 kB gzip.
+- `npm run test:e2e` exited 0 with 12 tests in installed Chrome. Three independent contexts completed a real invite-based online round, refresh recovery, host settings, private roles, clues, discussion, voting, final guess, scoring, rematch and leave. Separate browser cases covered invalid code validation, backend-blocked Pass & Play fallback and expired-session recovery. Captured and inspected a 390 px lobby screenshot.
+- Local evidence advances A01, A02, A03, A08, A09 and A10. The backend-blocked local flow remains passing. M6 still owns advanced reconnect and failure scenarios, peer-limiter behavior behind Render, load and capacity evidence. No hosted services were provisioned.
+
+### 2026-12-04 · M6 resilience, security and load
+
+- Added immediate browser offline concealment and session recovery on return. Verified private-role recovery during a round and host transfer on disconnect, with the former host returning as a guest. Server tests cover all-disconnected host recovery, exact grace and idle boundaries, old credentials after server restart, unbound socket cleanup, replay eviction and rate budgets.
+- Added opt-in trusted ingress parsing with right-to-left hop validation and canonical IP keys. Direct connections ignore forwarded headers. Bounded rate-limit tables reject new keys at capacity and clear expired entries during the sweep. Tightened the namespace connection timeout and made server shutdown idempotent. Render ingress approval and live verification remain M8 work.
+- `npm ci --no-audit --no-fund` exited 0, installed 309 packages and left the lockfile unchanged. `npm audit --audit-level=moderate --fetch-retries=0` exited 0 with zero reported vulnerabilities. `npm run lint`, `npm run typecheck`, `npm run build`, `npm test` and `npm run test:e2e` exited 0. Vitest passed 64 tests in seven suites, and Playwright passed 13 tests in installed Chrome.
+- `npm run test:load` exited 0 on both the evenly distributed baseline and the final mixed-room run. The final three waves each reached 50 rooms and 200 concurrent players, including five 12-player rooms. Across 2,100 warm gameplay acknowledgements the p95 was 78.65 ms against a 250 ms target. Server RSS peaked at 114.30 MiB. The snapshot JSON p95 and maximum were 3,144 and 5,817 bytes. Every wave returned room, member, session-binding and transport counts to zero.
+- A11 passed locally, and the results support keeping the current caps. A03 and A09 gained reconnect, restart, host transfer and session protections. Hosted CI and live Render performance, proxy configuration and deployment still require verification. No hosting resources were provisioned.
+
+### 2026-12-05 · M7 release catalog and accessibility
+
+- Added 500 source-linked footballers in [release.json](../../packages/dataset/src/release.json) and activated it in local mode, online settings and the backend room store. Checked the FIFA squad table columns against the published document and corroborated league membership against season records. Reconciled seven overlapping fixture identities and documented all 27 selectable pools in [FOOTBALL_DATASET.md](../03-engineering/FOOTBALL_DATASET.md). The isolated 30-entry fixture still proves that pools below 10 are disabled. No project dependencies were added.
+- Improved focus when adding and removing players, when exposing the manual invite link and when returning to Home after an expired session. A05 evidence includes 320, 390, 768 and 1440 px screenshots, touch-target size, primary-action contrast, visible keyboard focus, named and described controls, and reduced motion. Inspected the 320 px setup and 390 px online lobby screenshots. A07 passed locally with source and pool validation.
+- npm run lint, npm run typecheck, npm run build and npm audit --audit-level=moderate --fetch-retries=0 exited 0. npm test passed 66 tests across seven suites. The browser build produced a 73.93 kB gzip entry and a 50.03 kB gzip shared gameplay and catalog chunk.
+- npm run test:e2e passed all 13 tests in installed Chrome and all 13 in Playwright WebKit 27.2. The Playwright mirror supplied WebKit after the first CDN timed out. Initial runs exposed a port conflict, a hard-coded backend block in one test and intermittent early browser timing failures. The passing runs used a dedicated loopback port, blocked the Socket.IO route independently of that port and used one worker per browser. Both ran a complete online round and an offline Pass & Play round.
+
+### 2026-12-05 · M8 deployment configuration and local release verification
+
+- Added [vercel.json](../../vercel.json) for static delivery and a single-service [Render Blueprint](../../render.yaml). Both use the root lockfile. Render uses the exact .node-version pin, Free compute in Singapore and manual deployment. Vercel uses the 24.x build image, provider-managed patch versions, SPA rewrites and security headers. The hosted Vite build restricts API traffic to the configured HTTPS and WSS destinations.
+- Rechecked published terms and quotas in [FREE_TIER_CONSTRAINTS.md](FREE_TIER_CONSTRAINTS.md). Documented the deployment and live smoke sequence in [DEPLOYMENT.md](DEPLOYMENT.md). Validated the Render Blueprint against its provider schema and the Vercel fields against the applicable provider schema properties. Parsed the GitHub Actions workflow, including the manual trigger, read-only token, exact Node version file and both browser runs.
+- npm ci --include=dev --no-audit --no-fund installed 309 packages and preserved package-lock.json. The first Windows attempt hit an open native file in the previous Vite process. The clean install passed after stopping that process. Lint, TypeScript checks, production builds and npm audit exited 0. The audit reported zero vulnerabilities. Vitest passed 66 tests, and Playwright passed all 13 tests in Chrome and all 13 in WebKit against the CSP-enabled build.
+- Render server and Vercel frontend build commands passed locally. The hosted HTML contained the exact HTTPS and WSS origins, and the hosted build rejected a loopback HTTP origin. The compiled production backend bound to 0.0.0.0 and passed /healthz, exact-origin CORS, WebSocket room creation and two joins on loopback.
+- A release-capacity run concurrent with the browser suite exited 0 and processed 2,100 gameplay acknowledgements with aggregate p95 187.35 ms. One concurrent wave reached 470.55 ms p95, and the standalone rerun exited 0 with an aggregate p95 of 49.40 ms across 2,100 acknowledgements at 50 rooms and 200 players. Peak server RSS was 115.65 MiB. All active room, member, binding and transport counts returned to zero after each wave.
+- Created the private [GitHub release repository](https://github.com/Sanath-2002/impostor-xi). The GitHub billing API did not expose the account’s included compute balance to the cached repository credential. The private runner allowance is unverified.
+
+## Open release checks
+
+- A10 requires a hosted GitHub Actions run on included compute.
+- A12 requires access to the intended Vercel Hobby and Render Hobby dashboards, verification that Render has no payment method, and the live deployment checks. The local browser integration stopped when it could not verify Chrome’s current URL. No Vercel or Render services were provisioned.

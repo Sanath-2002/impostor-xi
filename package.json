@@ -12,13 +12,19 @@
     "node": "24.x",
     "npm": "11.16.0"
   },
+  "overrides": {
+    "ws": "8.23.1"
+  },
   "scripts": {
+    "build:packages": "npm run build -w @impostor/shared && npm run build -w @impostor/dataset",
+    "predev": "npm run build:packages",
     "dev": "concurrently --kill-others --names web,server \"npm run dev -w @impostor/web\" \"npm run dev -w @impostor/server\"",
     "lint": "eslint .",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "build": "npm run build --workspaces --if-present",
-    "test:e2e": "playwright test"
+    "build": "npm run build:packages && npm run build -w @impostor/server -w @impostor/web",
+    "test:e2e": "playwright test",
+    "test:load": "npm run build:packages && node tests/load/online.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
